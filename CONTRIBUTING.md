@@ -1,6 +1,6 @@
 # Maintaining Relay Music
 
-The English edition is in `src/en`, the Polish edition in `src/pl`. Keep functional changes synchronized across both editions; keep all user-facing text localized. The updater and launch script live in `common`. Release ZIPs contain only the launcher and an app directory.
+The English edition is in `src/en`, the Polish edition in `src/pl`. Keep functional changes synchronized across both editions; keep all user-facing text localized. The updater and launch script live in `common`. Release ZIPs contain only a legacy compatibility command and an app directory containing the graphical launcher.
 
 ## Before publishing
 
@@ -11,8 +11,10 @@ The English edition is in `src/en`, the Polish edition in `src/pl`. Keep functio
 
 Alternative: push a tag `vX.Y.Z` that exactly matches VERSION; it triggers the same workflow.
 
-For local builds:
-```sh
+For local builds (Windows PowerShell):
+```powershell
+& scripts/build-launcher.ps1
+& scripts/test-launcher.ps1
 python scripts/package.py --repository OWNER/Relay-Music
 ```
 

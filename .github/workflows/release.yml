@@ -30,6 +30,11 @@ jobs:
             & "src/$language/tests/pairing.test.ps1"
             & "src/$language/tests/art-candidate.test.ps1"
           }
+      - name: Build and verify console-free GUI launchers
+        shell: powershell
+        run: |
+          & scripts/build-launcher.ps1
+          & scripts/test-launcher.ps1
       - name: Build both versions
         shell: powershell
         run: |

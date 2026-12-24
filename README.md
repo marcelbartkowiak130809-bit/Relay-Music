@@ -26,7 +26,7 @@ Do not download the automatically generated “Source code” ZIP if you only wa
 
 ### 1. Start Relay on Windows
 1. Download and extract the release ZIP to a permanent folder.
-2. Run **Start-Relay.cmd**. The Relay icon appears near the Windows clock. Double-click it to open settings.
+2. Open the **app** folder and run **Relay Music.exe**. The icon appears near the Windows clock, and a **Relay Music** shortcut is created in the main folder for future launches. Double-click the tray icon for settings. You do not need the legacy CMD file.
 3. Open Apple Music and play a track.
 
 ### 2. Connect your phone
@@ -46,7 +46,7 @@ That's it. Pairing is remembered for the same browser and address. The Windows t
 - Experimental playlist browsing and track selection; Relay prepares the regular Apple Music window in the background when needed.
 - Private pairing. A new pairing replaces the previous one by default. Enable **Allow multiple connections** for more devices.
 - Optional album artwork fallback: AMWin-RP logs or Apple's public catalog. Both are off until enabled.
-- Tray app with optional automatic Windows startup.
+- Tray app with optional automatic Windows startup and a graphical, console-free launcher.
 - Automatic update checks; choose whether to install, or enable automatic installation in the tray menu.
 
 ## Updates
@@ -55,7 +55,7 @@ Relay checks its official GitHub Releases at startup and periodically. When an u
 
 The updater downloads the ZIP for your current language, verifies the release's SHA-256 digest/checksum and attempts to replace the application folder. It keeps the old version until the updated server starts; if startup fails, it attempts rollback. Music continues playing in Apple Music while Relay restarts. Pairing and settings are stored separately and remain intact. Always extract the ZIP first.
 
-Manual fallback: exit Relay, extract the latest ZIP, and run its Start-Relay.cmd.
+Manual fallback: exit Relay, extract the latest ZIP, and run app/Relay Music.exe. Existing autostart shortcuts are automatically migrated to the graphical launcher.
 
 ## Privacy and limitations
 
@@ -63,11 +63,11 @@ Relay does not stream music, ask for your Apple ID password, or send audio to th
 
 Remote communication is encrypted by Tailscale when you use its private network. The local LAN mode uses HTTP, so only use it on a trusted network. No router port forwarding or public tunnels. An optional Apple catalog artwork lookup sends track title and artist to Apple; the optional AMWin-RP fallback reads matching artwork URLs from local logs, without uploading those logs. No telemetry service. Update checking contacts only GitHub; no Apple Music credentials or playback metadata are sent in update requests.
 
-**Beta:** Windows PowerShell 5.1 is included in Windows. Relay is a portable script-based app, not a signed executable. Features that depend on the native app require testing on the relevant Windows and Apple Music versions. If something fails, use **Diagnostics** in settings and review the report before sharing, because it may contain private track/playlist names or your computer name.
+**Beta:** Windows PowerShell 5.1 is included in Windows. Relay is a portable application with an unsigned graphical launcher. Windows may show an unknown-publisher or SmartScreen warning; only download from the official release page, and report a warning if you are unsure. Relay does not disable Windows security checks. Features that depend on the native app require testing on the relevant Windows and Apple Music versions. If something fails, use **Diagnostics** in settings and review the report before sharing, because it may contain private track/playlist names or your computer name.
 
 ## Polska instrukcja 🇵🇱
 
-1. Pobierz plik `-PL.zip` z [najnowszego wydania](../../releases/latest), rozpakuj i uruchom **Start-Relay.cmd**.
+1. Pobierz plik `-PL.zip` z [najnowszego wydania](../../releases/latest), rozpakuj, wejdź do folderu **app** i uruchom **Relay Music.exe**. Przy kolejnych uruchomieniach możesz używać skrótu Relay Music w głównym folderze.
 2. Na komputerze uruchom Apple Music. W ustawieniach Relay skopiuj adres lokalny (ta sama sieć) lub adres Tailscale. Jeśli telefon jest na 5G, zainstaluj Tailscale na obu urządzeniach i zaloguj oba do własnej sieci Tailscale.
 3. Otwórz adres w Safari lub Chrome, wpisz kod parowania. Safari → Udostępnij → Dodaj do ekranu początkowego. Opcjonalnie włącz autostart i okładki z katalogu Apple w ustawieniach.
 

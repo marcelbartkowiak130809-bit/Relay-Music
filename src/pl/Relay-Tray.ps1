@@ -4,11 +4,13 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 $root=$PSScriptRoot
-$relayVersion='0.2.4'
+$relayVersion='0.2.5'
 try{$relayVersion=[string](([IO.File]::ReadAllText((Join-Path $root 'release.json'))|ConvertFrom-Json).version)}catch{}
 $dir=Join-Path $env:LOCALAPPDATA 'RelayMusic'
 [void](New-Item -ItemType Directory -Force -Path $dir)
 $power=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+. (Join-Path $root 'Background.ps1')
+$launcher=Join-Path $root 'Relay Music.exe'
 $wscript=Join-Path $env:SystemRoot 'System32\wscript.exe'
 $statusFile=Join-Path $dir "tray-$PID.json"
 $startupFile=Join-Path ([Environment]::GetFolderPath('Startup')) 'Relay Music.lnk'
@@ -18,6 +20,8 @@ $multiPairFlag=Join-Path $dir 'allow-multiple-pairings'
 $logOut=Join-Path $dir 'relay-output.log'
 $logErr=Join-Path $dir 'relay-error.log'
 $script:worker=$null
+$script:workerStreams=@()
+$script:workerCopies=@()
 $script:state=$null
 $script:exiting=$false
 $script:addressesSignature=''
@@ -204,8 +208,8 @@ function Set-Autostart([bool]$enabled,[bool]$feedback=$true) {
         if ($enabled) {
             $sh=New-Object -ComObject WScript.Shell
             $lnk=$sh.CreateShortcut($startupFile)
-            $lnk.TargetPath=$power
-            $lnk.Arguments='-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "'+(Join-Path $root 'Relay-Tray.ps1')+'"'
+            $lnk.TargetPath=$launcher
+            $lnk.Arguments='--background'
             $lnk.WorkingDirectory=$root
             $lnk.IconLocation=(Join-Path $root 'Relay.ico')+',0'
             $lnk.Save()
@@ -225,14 +229,36 @@ function Set-Autostart([bool]$enabled,[bool]$feedback=$true) {
         if($sh){[void][Runtime.InteropServices.Marshal]::ReleaseComObject($sh)}
     }
 }
+function Ensure-LaunchShortcut {
+    # Keep the application folder layout compatible with version 0.2.4's updater.
+    # After the first launch, expose an ordinary graphical shortcut at the root.
+    $sh=$null;$lnk=$null
+    try {
+        $path=Join-Path (Split-Path $root -Parent) 'Relay Music.lnk'
+        $sh=New-Object -ComObject WScript.Shell
+        $lnk=$sh.CreateShortcut($path)
+        $lnk.TargetPath=$launcher
+        $lnk.Arguments=''
+        $lnk.WorkingDirectory=$root
+        $lnk.IconLocation=(Join-Path $root 'Relay.ico')+',0'
+        $lnk.Save()
+    } catch {} finally {
+        if($lnk){[void][Runtime.InteropServices.Marshal]::ReleaseComObject($lnk)}
+        if($sh){[void][Runtime.InteropServices.Marshal]::ReleaseComObject($sh)}
+    }
+}
 function Stop-Worker {
     if ($script:worker) {
         try {
             if (!$script:worker.HasExited) { $script:worker.Kill(); [void]$script:worker.WaitForExit(3000) }
         } catch {}
+        foreach($copy in $script:workerCopies){try{[void]$copy.Wait(2000)}catch{}}
         $script:worker.Dispose()
         $script:worker=$null
     }
+    foreach($stream in $script:workerStreams){try{$stream.Dispose()}catch{}}
+    $script:workerStreams=@()
+    $script:workerCopies=@()
 }
 function Start-Worker([bool]$reset=$false) {
     Stop-Worker
@@ -253,8 +279,19 @@ function Start-Worker([bool]$reset=$false) {
     $arg='-NoLogo -NoProfile -MTA -ExecutionPolicy Bypass -File "'+(Join-Path $root 'Relay.ps1')+'" -StatusFile "'+$statusFile+'" -ParentProcessId '+$PID
     if($reset){$arg+=' -ResetPairing'}
     try {
-        $script:worker=Start-Process -FilePath $power -ArgumentList $arg -WindowStyle Hidden -RedirectStandardOutput $logOut -RedirectStandardError $logErr -PassThru
+        $info=New-RelayHiddenStartInfo $power $arg $root
+        $info.RedirectStandardOutput=$true
+        $info.RedirectStandardError=$true
+        foreach($file in @($logOut,$logErr)){
+            $script:workerStreams+= [IO.File]::Open($file,[IO.FileMode]::Create,[IO.FileAccess]::Write,[IO.FileShare]::ReadWrite)
+        }
+        $script:worker=[Diagnostics.Process]::Start($info)
+        $script:workerCopies=@(
+            $script:worker.StandardOutput.BaseStream.CopyToAsync($script:workerStreams[0])
+            $script:worker.StandardError.BaseStream.CopyToAsync($script:workerStreams[1])
+        )
     } catch {
+        Stop-Worker
         $serviceLabel.Text='Nie udało się uruchomić serwera.'
         $serviceLabel.ForeColor=$red
         Message $_.Exception.Message
@@ -381,6 +418,7 @@ $timer.Add_Tick({
     Invoke-UpdateTick
 })
 try {
+    Ensure-LaunchShortcut
     # Carry an existing opt-in forward to the new installation folder.
     if([IO.File]::Exists($startupFile)){Set-Autostart $true $false}else{Sync-AutostartUI}
     Start-Worker

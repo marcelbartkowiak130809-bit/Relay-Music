@@ -1,4 +1,4 @@
-# Update only from this package's configured public GitHub repository.
+﻿# Update only from this package's configured public GitHub repository.
 # No credentials, silent elevation, or arbitrary shell commands are used.
 param(
     [ValidateSet('Check','Install')][string]$Mode='Check',
@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference='Stop'
 $root=$PSScriptRoot
 $installRoot=Split-Path $root -Parent
+. (Join-Path $root 'Background.ps1')
 $profileDir=Join-Path $env:LOCALAPPDATA 'RelayMusic'
 $power=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $stage=$null
@@ -145,7 +146,7 @@ function Expand-VerifiedPackage([byte[]]$bytes,[string]$dest,[string]$version){
             }finally{$output.Dispose();$input.Dispose()}
         }
     }finally{if($zip){$zip.Dispose()};$mem.Dispose()}
-    foreach($required in @('Relay-Tray.ps1','Relay.ps1','Updater.ps1','Update-Tray.ps1','release.json','web/index.html','web/app.js')){
+    foreach($required in @('Relay-Tray.ps1','Relay.ps1','Updater.ps1','Update-Tray.ps1','Background.ps1','Relay Music.exe','release.json','web/index.html','web/app.js')){
         if(![IO.File]::Exists((Join-Path $dest $required))){throw 'Update is missing required files.'}
     }
     $next=[IO.File]::ReadAllText((Join-Path $dest 'release.json'))|ConvertFrom-Json
@@ -154,7 +155,7 @@ function Expand-VerifiedPackage([byte[]]$bytes,[string]$dest,[string]$version){
 function Start-RelayTray {
     $target=Join-Path $installRoot 'app\Relay-Tray.ps1'
     $args='-NoLogo -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "'+$target+'"'
-    return Start-Process $power -ArgumentList $args -WorkingDirectory $installRoot -WindowStyle Hidden -PassThru
+    return Start-RelayHiddenProcess $power $args $installRoot
 }
 try{
     $cfg=[IO.File]::ReadAllText((Join-Path $root 'release.json'))|ConvertFrom-Json

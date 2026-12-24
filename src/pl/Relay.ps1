@@ -1,4 +1,4 @@
-﻿# Relay Music 0.2.4 - Windows PowerShell 5.1, Windows 10 1809+ / 11.
+﻿# Relay Music 0.2.5 - Windows PowerShell 5.1, Windows 10 1809+ / 11.
 # Runs locally; optional public artwork lookup only. No account credentials or audio streaming.
 param([int]$Port = 8765, [switch]$ResetPairing, [switch]$Diagnose, [string]$StatusFile, [int]$ParentProcessId = 0)
 $ErrorActionPreference = 'Stop'
@@ -10,7 +10,7 @@ $script:artBytes = $null
 $script:artMime = 'image/jpeg'
 $script:pairFailures = 0
 $script:pairWindow = [DateTime]::UtcNow
-$script:version = '0.2.4'
+$script:version = '0.2.5'
 try { $script:version=[string](([IO.File]::ReadAllText((Join-Path $root 'release.json')) | ConvertFrom-Json).version) } catch {}
 
 if ($PSVersionTable.PSEdition -ne 'Desktop') {

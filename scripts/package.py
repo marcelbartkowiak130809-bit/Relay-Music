@@ -12,7 +12,7 @@ VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 REPO_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
 VERSION_RE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 # Only known runtime files are distributed, never local logs, development tests or credentials.
-COMMON = ("Updater.ps1", "Update-Tray.ps1")
+COMMON = ("Updater.ps1", "Update-Tray.ps1", "Background.ps1")
 CORE = ("Relay.ps1", "Relay-Tray.ps1", "Pairing.ps1", "Apple-UI.ps1", "Art-Bridge.ps1",
         "Window-Bridge.ps1", "Firewall.ps1", "Relay.ico")
 WEB = ("app.css", "app.js", "index.html", "icon.png", "manifest.webmanifest")
@@ -36,6 +36,10 @@ def main():
         with ZipFile(target, "w", ZIP_DEFLATED, compresslevel=9) as z:
             starter = (ROOT / "common" / "Start-Relay.cmd").read_text(encoding="utf-8")
             z.writestr("Relay-Music/Start-Relay.cmd", starter.replace("\n", "\r\n"))
+            launcher = ROOT / "build" / f"Relay-Music-{lang}.exe"
+            if not launcher.is_file() or launcher.read_bytes()[:2] != b"MZ":
+                raise SystemExit("Build the Windows GUI launchers first: scripts/build-launcher.ps1")
+            z.write(launcher, "Relay-Music/app/Relay Music.exe")
             for filename in CORE + DIAG[lang]:
                 z.write(src / filename, "Relay-Music/app/" + filename)
             for filename in COMMON:

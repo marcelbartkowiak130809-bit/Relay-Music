@@ -35,7 +35,7 @@ function Start-UpdateJob([string]$mode,[bool]$manual=$false){
     try{
         $args='-NoLogo -NoProfile -MTA -ExecutionPolicy Bypass -WindowStyle Hidden -File "'+(Join-Path $root 'Updater.ps1')+'" -Mode '+$mode+' -ResultFile "'+$script:updateResult+'" -ParentProcessId '+$PID
         if($mode -eq 'Install'){$args+=' -ExpectedVersion '+$script:updateVersion}
-        $script:updateProcess=Start-Process $power -ArgumentList $args -WorkingDirectory (Split-Path $root -Parent) -WindowStyle Hidden -PassThru
+        $script:updateProcess=Start-RelayHiddenProcess $power $args (Split-Path $root -Parent)
     }catch{
         $updateItem.Enabled=$true;$updateItem.Text=U 'Check for updates' 'Sprawdź aktualizacje'
         if($manual){Message ((U 'Unable to start updater: ' 'Nie można uruchomić aktualizacji: ')+$_.Exception.Message)}

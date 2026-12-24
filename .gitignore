@@ -17,3 +17,5 @@ update-*.json*
 .relay-backup-*
 .DS_Store
 Thumbs.db
+
+/build/
