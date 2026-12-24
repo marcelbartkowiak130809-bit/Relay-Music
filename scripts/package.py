@@ -8,7 +8,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = (ROOT / "VERSION").read_text().strip()
+VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 REPO_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
 VERSION_RE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 # Only known runtime files are distributed, never local logs, development tests or credentials.
@@ -34,7 +34,7 @@ def main():
         target = output / name
         config = {"version": VERSION, "language": lang, "repository": args.repository}
         with ZipFile(target, "w", ZIP_DEFLATED, compresslevel=9) as z:
-            starter = (ROOT / "common" / "Start-Relay.cmd").read_text()
+            starter = (ROOT / "common" / "Start-Relay.cmd").read_text(encoding="utf-8")
             z.writestr("Relay-Music/Start-Relay.cmd", starter.replace("\n", "\r\n"))
             for filename in CORE + DIAG[lang]:
                 z.write(src / filename, "Relay-Music/app/" + filename)
@@ -43,7 +43,7 @@ def main():
             for filename in WEB:
                 path = src / "web" / filename
                 if filename == "index.html":
-                    text = re.sub(r"\?v=[0-9.]+", f"?v={VERSION}", path.read_text())
+                    text = re.sub(r"\?v=[0-9.]+", f"?v={VERSION}", path.read_text(encoding="utf-8"))
                     z.writestr("Relay-Music/app/web/index.html", text.encode("utf-8"))
                 else:
                     z.write(path, "Relay-Music/app/web/" + filename)

@@ -44,8 +44,9 @@ jobs:
         run: |
           $version = (Get-Content VERSION -Raw).Trim()
           $tag = "v$version"
-          gh release view $tag --repo "$env:GITHUB_REPOSITORY" *> $null
-          if ($LASTEXITCODE -eq 0) { throw "Release already exists. Increment VERSION; published assets are never overwritten." }
+          $existing = gh release list --repo "$env:GITHUB_REPOSITORY" --json tagName --limit 100 | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw "Could not check previous releases" }
+          if ($tag -cin @($existing.tagName)) { throw "Release already exists. Increment VERSION; published assets are never overwritten." }
           $assets = @(Get-ChildItem dist -File | ForEach-Object { $_.FullName })
           if ($assets.Count -ne 4) { throw "Expected two ZIPs and two SHA-256 sidecars." }
           gh release create $tag @assets --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title "Relay Music $version" --generate-notes --latest
