@@ -4,7 +4,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 $root=$PSScriptRoot
-$relayVersion='0.2.5'
+$relayVersion='0.2.6'
 try{$relayVersion=[string](([IO.File]::ReadAllText((Join-Path $root 'release.json'))|ConvertFrom-Json).version)}catch{}
 $dir=Join-Path $env:LOCALAPPDATA 'RelayMusic'
 [void](New-Item -ItemType Directory -Force -Path $dir)

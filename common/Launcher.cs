@@ -8,8 +8,8 @@ using System.Reflection;
 [assembly: AssemblyTitle("Relay Music")]
 [assembly: AssemblyProduct("Relay Music")]
 [assembly: AssemblyCompany("Relay Music contributors")]
-[assembly: AssemblyVersion("0.2.5.0")]
-[assembly: AssemblyFileVersion("0.2.5.0")]
+[assembly: AssemblyVersion("0.2.6.0")]
+[assembly: AssemblyFileVersion("0.2.6.0")]
 
 internal static class Launcher
 {

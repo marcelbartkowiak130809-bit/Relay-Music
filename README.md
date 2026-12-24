@@ -51,7 +51,7 @@ That's it. Pairing is remembered for the same browser and address. The Windows t
 
 ## Updates
 
-Relay checks its official GitHub Releases at startup and periodically. When an update is available, it displays a notification. Right-click the tray icon → **Check for updates** / **Install update**. You can also enable **Install updates automatically**.
+Relay checks its official GitHub Releases at startup and every 30 minutes. Enabling automatic installation triggers an immediate check. When an update is available, it displays a notification. Right-click the tray icon → **Check for updates** / **Install update**. You can also enable **Automatic updates: ON**. Its checked menu item and the status line in Settings confirm the saved state.
 
 The updater downloads the ZIP for your current language, verifies the release's SHA-256 digest/checksum and attempts to replace the application folder. It keeps the old version until the updated server starts; if startup fails, it attempts rollback. Music continues playing in Apple Music while Relay restarts. Pairing and settings are stored separately and remain intact. Always extract the ZIP first.
 
