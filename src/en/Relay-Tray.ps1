@@ -161,7 +161,7 @@ $downloadButton=Add-Button 'Tailscale' 344 528 132 36
 $retryButton=Add-Button 'Restart server' 24 573 144 34
 $resetButton=Add-Button 'Reset pairing' 180 573 152 34
 $diagnosticButton=Add-Button 'Diagnostics' 344 573 132 34
-[void](Add-Label 'Closing this window keeps Relay running in the system tray.' 24 618 452 26 $small $muted)
+[void](Add-Label 'Closing this window keeps Relay running in the system tray.' 24 672 452 26 $small $muted)
 
 $notify=[Windows.Forms.NotifyIcon]::new()
 $notify.Icon=$icon

@@ -47,11 +47,11 @@ That's it. Pairing is remembered for the same browser and address. The Windows t
 - Private pairing. A new pairing replaces the previous one by default. Enable **Allow multiple connections** for more devices.
 - Optional album artwork fallback: AMWin-RP logs or Apple's public catalog. Both are off until enabled.
 - Tray app with optional automatic Windows startup and a graphical, console-free launcher.
-- Automatic update checks; choose whether to install, or enable automatic installation in the tray menu.
+- Automatic update checks; choose whether to install, or enable automatic installation in Settings.
 
 ## Updates
 
-Relay checks its official GitHub Releases at startup and every 30 minutes. Enabling automatic installation triggers an immediate check. When an update is available, it displays a notification. Right-click the tray icon → **Check for updates** / **Install update**. You can also enable **Automatic updates: ON**. Its checked menu item and the status line in Settings confirm the saved state.
+Relay checks its official GitHub Releases at startup and every 4 hours. When an update is available, it displays a notification. Right-click the tray icon → **Check for updates** / **Install update**. To install future updates automatically, open Settings and tick **Install updates automatically**. Uncheck it to return to confirmation before installation. The setting is remembered after restart, and Settings shows current update status.
 
 The updater downloads the ZIP for your current language, verifies the release's SHA-256 digest/checksum and attempts to replace the application folder. It keeps the old version until the updated server starts; if startup fails, it attempts rollback. Music continues playing in Apple Music while Relay restarts. Pairing and settings are stored separately and remain intact. Always extract the ZIP first.
 
@@ -71,7 +71,7 @@ Remote communication is encrypted by Tailscale when you use its private network.
 2. Na komputerze uruchom Apple Music. W ustawieniach Relay skopiuj adres lokalny (ta sama sieć) lub adres Tailscale. Jeśli telefon jest na 5G, zainstaluj Tailscale na obu urządzeniach i zaloguj oba do własnej sieci Tailscale.
 3. Otwórz adres w Safari lub Chrome, wpisz kod parowania. Safari → Udostępnij → Dodaj do ekranu początkowego. Opcjonalnie włącz autostart i okładki z katalogu Apple w ustawieniach.
 
-Aktualizacje: kliknij prawym przyciskiem ikonę Relay przy zegarze. Dostępne są powiadomienia i opcjonalna automatyczna instalacja. Nie musisz ponownie parować po zwykłej aktualizacji.
+Aktualizacje: kliknij prawym przyciskiem ikonę Relay przy zegarze. Sprawdzanie odbywa się przy starcie i co 4 godziny. Jeśli chcesz automatycznie instalować nowe wersje, zaznacz opcję **Instaluj aktualizacje automatycznie** w ustawieniach. Nie musisz ponownie parować po zwykłej aktualizacji.
 
 ## Development
 

@@ -14,31 +14,33 @@ $script:updateVersion=''
 $script:updateLastCheck=[DateTime]::MinValue
 $script:updateLastState=''
 $script:updateNotified=''
-$script:updateActivated=$false
 $script:updateStatus=''
-$script:updateIntervalMinutes=30
+$script:updateIntervalMinutes=240
+$script:syncingAutoUpdate=$false
 $updateItem=[Windows.Forms.ToolStripMenuItem]::new((U 'Check for updates' 'Sprawdź aktualizacje'))
-$autoUpdateItem=[Windows.Forms.ToolStripMenuItem]::new()
-$autoUpdateItem.Checked=[IO.File]::Exists($script:updateFlag)
 $updateItem.Enabled=[bool]$script:updateCfg.repository
-$autoUpdateItem.Enabled=$updateItem.Enabled
-# Place both choices just before Exit, keeping setup and advanced controls separate.
+# Manual checking remains in the tray. Automatic installation is a normal Settings checkbox.
 $menu.Items.Insert(($menu.Items.Count-1),[Windows.Forms.ToolStripSeparator]::new())
 $menu.Items.Insert(($menu.Items.Count-1),$updateItem)
-$menu.Items.Insert(($menu.Items.Count-1),$autoUpdateItem)
-$updateStatusLabel=Add-Label '' 24 644 452 34 $small $accent
-$form.ClientSize=[Drawing.Size]::new($form.ClientSize.Width,680)
+$autoUpdateCheck=[Windows.Forms.CheckBox]::new()
+$autoUpdateCheck.Text=U 'Install updates automatically' 'Instaluj aktualizacje automatycznie'
+$autoUpdateCheck.AutoSize=$true
+$autoUpdateCheck.ForeColor=$text
+$autoUpdateCheck.Location=[Drawing.Point]::new(24,614)
+$form.Controls.Add($autoUpdateCheck)
+$updateStatusLabel=Add-Label '' 43 640 433 30 $small $accent
+$form.ClientSize=[Drawing.Size]::new($form.ClientSize.Width,700)
 function Set-UpdateStatus([string]$status){
     $script:updateStatus=$status
     Sync-AutoUpdateUI
 }
 function Sync-AutoUpdateUI{
-    $enabled=[IO.File]::Exists($script:updateFlag)
-    $autoUpdateItem.Checked=$enabled
-    $autoUpdateItem.Text=if($enabled){U 'Automatic updates: ON' 'Automatyczne aktualizacje: WŁ.'}else{U 'Automatic updates: OFF' 'Automatyczne aktualizacje: WYŁ.'}
-    $label=if($enabled){U 'Auto-update: ON' 'Autoaktualizacje: WŁ.'}else{U 'Auto-update: OFF' 'Autoaktualizacje: WYŁ.'}
-    $updateStatusLabel.Text=if($script:updateStatus){$label+' • '+$script:updateStatus}else{$label+' • '+(U 'Right-click the tray icon' 'Kliknij prawym ikonę Relay')}
-    $autoUpdateItem.Enabled=([bool]$script:updateCfg.repository -and !($script:updateProcess -and $script:updateMode -eq 'Install'))
+    $script:syncingAutoUpdate=$true
+    try{
+        $autoUpdateCheck.Checked=[IO.File]::Exists($script:updateFlag)
+        $autoUpdateCheck.Enabled=([bool]$script:updateCfg.repository -and !($script:updateProcess -and $script:updateMode -eq 'Install'))
+        $updateStatusLabel.Text=if($script:updateStatus){$script:updateStatus}else{U 'Checks at startup and every 4 hours.' 'Sprawdzanie przy starcie i co 4 godziny.'}
+    }finally{$script:syncingAutoUpdate=$false}
 }
 function Show-UpdateNotice([string]$message){
     $notify.BalloonTipTitle='Relay Music'
@@ -54,7 +56,7 @@ function Start-UpdateJob([string]$mode,[bool]$manual=$false){
     $updateItem.Enabled=$false
     $updateItem.Text=if($mode -eq 'Check'){U 'Checking for updates...' 'Sprawdzanie aktualizacji...'}else{U 'Downloading update...' 'Pobieranie aktualizacji...'}
     Set-UpdateStatus $updateItem.Text
-    if($mode -eq 'Install'){$autoUpdateItem.Enabled=$false}
+    if($mode -eq 'Install'){$autoUpdateCheck.Enabled=$false}
     try{
         $args='-NoLogo -NoProfile -MTA -ExecutionPolicy Bypass -WindowStyle Hidden -File "'+(Join-Path $root 'Updater.ps1')+'" -Mode '+$mode+' -ResultFile "'+$script:updateResult+'" -ParentProcessId '+$PID
         if($mode -eq 'Install'){$args+=' -ExpectedVersion '+$script:updateVersion}
@@ -63,8 +65,7 @@ function Start-UpdateJob([string]$mode,[bool]$manual=$false){
     }catch{
         $updateItem.Enabled=$true;$updateItem.Text=U 'Check for updates' 'Sprawdź aktualizacje'
         Set-UpdateStatus (U 'Check failed' 'Sprawdzenie nie powiodło się')
-        if($manual -or $script:updateActivated){Message ((U 'Unable to start updater: ' 'Nie można uruchomić aktualizacji: ')+$_.Exception.Message)}
-        $script:updateActivated=$false
+        if($manual){Message ((U 'Unable to start updater: ' 'Nie można uruchomić aktualizacji: ')+$_.Exception.Message)}
     }
 }
 function Ask-InstallUpdate{
@@ -76,30 +77,16 @@ function Ask-InstallUpdate{
 }
 $updateItem.Add_Click({if($script:updateVersion){Ask-InstallUpdate}else{Start-UpdateJob 'Check' $true}})
 function Set-AutoUpdateEnabled([bool]$enabled){
-    # The caller has already confirmed automatic installation. Never begin a
-    # new automatic install after the setting is disabled.
-    if($enabled){
-        [IO.File]::WriteAllText($script:updateFlag,'enabled')
-        $script:updateActivated=$true
-        Set-UpdateStatus (U 'Checking now...' 'Sprawdzam teraz...')
-        if(!$script:updateProcess){Start-UpdateJob 'Check'}
-        Show-UpdateNotice (U 'Automatic updates enabled. Checking now.' 'Automatyczne aktualizacje włączone. Sprawdzam teraz.')
-    }else{
-        if([IO.File]::Exists($script:updateFlag)){[IO.File]::Delete($script:updateFlag)}
-        $script:updateActivated=$false
-        Set-UpdateStatus (U 'Manual confirmation required' 'Instalacja po potwierdzeniu')
-        Show-UpdateNotice (U 'Automatic installation disabled. Updates still checked.' 'Automatyczna instalacja wyłączona. Nadal sprawdzam aktualizacje.')
-    }
+    # Persist exactly the visible checkbox setting. No additional update check is
+    # needed: the next normal check (or a manual check) will use the saved choice.
+    if($enabled){[IO.File]::WriteAllText($script:updateFlag,'enabled')}
+    elseif([IO.File]::Exists($script:updateFlag)){[IO.File]::Delete($script:updateFlag)}
+    Sync-AutoUpdateUI
 }
-$autoUpdateItem.Add_Click({
-    try{
-        $enable=![IO.File]::Exists($script:updateFlag)
-        if($enable){
-            $q=U 'Enable automatic installation of future verified GitHub releases? Relay may briefly restart. An update check will start immediately.' 'Włączyć automatyczne instalowanie przyszłych zweryfikowanych wydań GitHub? Relay może się na chwilę uruchomić ponownie. Od razu sprawdzę aktualizacje.'
-            if([Windows.Forms.MessageBox]::Show($q,'Relay Music','YesNo','Question') -ne 'Yes'){return}
-        }
-        Set-AutoUpdateEnabled $enable
-    }catch{Sync-AutoUpdateUI;Message (U 'Unable to save auto-update setting.' 'Nie można zapisać ustawienia automatycznej aktualizacji.')}
+$autoUpdateCheck.Add_CheckedChanged({
+    if($script:syncingAutoUpdate){return}
+    try{Set-AutoUpdateEnabled $autoUpdateCheck.Checked}
+    catch{Sync-AutoUpdateUI;Message (U 'Unable to save auto-update setting.' 'Nie można zapisać ustawienia automatycznej aktualizacji.')}
 })
 $notify.Add_BalloonTipClicked({if($script:updateVersion -and !$script:updateProcess){Ask-InstallUpdate}})
 function Invoke-UpdateTick{
@@ -128,8 +115,7 @@ function Invoke-UpdateTick{
         }
     }
     if(!$script:updateProcess.HasExited){return}
-    $mode=$script:updateMode;$manual=$script:updateManual;$activated=$script:updateActivated
-    $script:updateActivated=$false
+    $mode=$script:updateMode;$manual=$script:updateManual
     $script:updateProcess.Dispose();$script:updateProcess=$null
     $updateItem.Enabled=$true;$updateItem.Text=U 'Check for updates' 'Sprawdź aktualizacje'
     if($result.state -eq 'available' -and $mode -eq 'Check' -and [string]$result.version -match '^\d+\.\d+\.\d+$'){
@@ -155,12 +141,11 @@ function Invoke-UpdateTick{
         $script:updateVersion=''
         Set-UpdateStatus (U 'Up to date' 'Najnowsza wersja')
         if($manual){Message (U 'Relay Music is up to date.' 'Relay Music jest aktualny.')}
-        elseif($activated){Show-UpdateNotice (U 'Automatic updates are ON. Already up to date.' 'Automatyczne aktualizacje są WŁĄCZONE. Masz najnowszą wersję.')}
     }else{
         if($mode -eq 'Check'){$script:updateVersion=''}
         elseif($script:updateVersion){$updateItem.Text=U "Retry update $script:updateVersion" "Ponów aktualizację $script:updateVersion"}
         Set-UpdateStatus (U 'Update check/install failed' 'Błąd aktualizacji')
-        if($manual -or $mode -eq 'Install' -or $activated){
+        if($manual -or $mode -eq 'Install'){
             Message ((U 'Update unavailable: ' 'Aktualizacja niedostępna: ')+[string]$result.message)
         }
     }
