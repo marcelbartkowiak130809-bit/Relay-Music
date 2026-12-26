@@ -1,4 +1,4 @@
-﻿# Relay Music 0.2.6 - Windows PowerShell 5.1, Windows 10 1809+ / 11.
+﻿# Relay Music 0.2.7 - Windows PowerShell 5.1, Windows 10 1809+ / 11.
 # Runs locally; optional public artwork lookup only. No account credentials or audio streaming.
 param([int]$Port = 8765, [switch]$ResetPairing, [switch]$Diagnose, [string]$StatusFile, [int]$ParentProcessId = 0)
 $ErrorActionPreference = 'Stop'
@@ -10,7 +10,7 @@ $script:artBytes = $null
 $script:artMime = 'image/jpeg'
 $script:pairFailures = 0
 $script:pairWindow = [DateTime]::UtcNow
-$script:version = '0.2.6'
+$script:version = '0.2.7'
 try { $script:version=[string](([IO.File]::ReadAllText((Join-Path $root 'release.json')) | ConvertFrom-Json).version) } catch {}
 
 if ($PSVersionTable.PSEdition -ne 'Desktop') {
@@ -38,6 +38,7 @@ $profileDir = Join-Path $env:LOCALAPPDATA 'RelayMusic'
 if(!$Diagnose){Initialize-Pairings ([bool]$ResetPairing)}
 $script:pin = New-Pin
 . (Join-Path $root 'Apple-UI.ps1')
+. (Join-Path $root 'Music-App.ps1') 'EN'
 . (Join-Path $root 'Art-Bridge.ps1')
 $script:artSource=''
 $script:artLink=''
@@ -204,6 +205,13 @@ function Get-State {
         capabilities=@{previous=$false;next=$false;play=$false;seek=$false;shuffle=$false;repeat=$false}
         shuffle=$null;repeat=$null;volume=(Get-Volume);artKey='';message='Play a track in Apple Music on your PC.'
         computer=$env:COMPUTERNAME;version=$script:version;multipleConnections=(Test-MultiplePairings)
+    }
+    $appState=Get-MusicAppState
+    $state.appControl=$appState.appControl
+    $state.appRunning=$appState.appRunning
+    if($appState.appControl -and !$appState.appRunning){
+        $state.message='Apple Music is closed. Open it from the button above.'
+        return $state
     }
     try {
         $s = Get-AppleSession
@@ -395,6 +403,16 @@ function Get-Artwork {
 function Invoke-Control($req) {
     try {
         $action = [string]$req.action
+        # These two explicit actions work without an active media session.
+        if ($action -cin @('app-open','app-close')) {
+            $result=Invoke-MusicAppAction $action
+            if($result.ok -and !$result.appRunning){
+                $script:manager=$null;$script:wasPlaying=$null;$script:resumedAt=$null
+                $script:seekOverride=$null;$script:seekElement=$null;$script:seekChecked=[DateTime]::MinValue
+                $script:playlistIndex=@{};$script:trackCache=@{}
+            }
+            return $result
+        }
         if ($action -eq 'volume') {
             if (!$script:volumeAvailable) { throw 'System volume control is unavailable.' }
             $volume = [double]$req.value

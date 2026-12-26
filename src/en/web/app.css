@@ -114,3 +114,15 @@ dialog::backdrop { background:#08060bc9; }
 .library-row .row-end { flex-shrink:0;font-size:12px;color:#b8a4ec; }
 
 .art-link { display:inline-block; color:var(--accent); margin:7px 0 0; font-size:12px; text-decoration:none; }
+
+/* Keep the PC power control visible even when Apple Music has no media session. */
+.app-power { display:flex; align-items:center; gap:11px; width:100%; min-height:50px; margin:0 0 14px; padding:9px 13px; text-align:left; background:#211e2c; border:1px solid #40364f; border-radius:14px; color:var(--text); }
+.app-power:not(:disabled):active { background:#312840; }
+.power-glyph { display:grid;place-items:center; width:32px;height:32px; flex-shrink:0; border-radius:10px; background:#3a2f50; color:var(--accent); }
+.power-glyph svg { width:20px;height:20px; }
+.power-copy { flex:1;min-width:0;display:grid;gap:2px; }
+.power-copy strong { font-size:14px;font-weight:650; }
+.power-copy small { color:var(--muted);font-size:11px; }
+.power-indicator { background:#827b8d; width:8px;height:8px; border-radius:50%; flex-shrink:0; }
+.app-power[data-running="true"] .power-indicator { background:#80ddb4;box-shadow:0 0 8px #80ddb45e; }
+.power-error { color:#f0bcb5; font-size:12px; line-height:1.4; margin:-5px 0 12px; }

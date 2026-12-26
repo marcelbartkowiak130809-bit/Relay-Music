@@ -4,6 +4,7 @@ let token = '';
 try { token = localStorage.getItem('relay-key') || ''; } catch {}
 let state = null, syncedAt = 0, artworkKey = '', artworkURL = '', polling = false, operating = false, seeking = false, adjustingVolume = false, pollTimer = 0, toastTimer = 0, generation = 0;
 const controls = ['previous','toggle','next','shuffle','repeat'];
+let powerOperation='',powerErrorTimer=0;
 let artAttempts=0,artLastTry=0,artLoading=false,libraryBusy=false,libraryItems=[],currentPlaylist=null,libraryGeneration=0;
 const labels = {toggle:'Playback',previous:'Previous track',next:'Next track',shuffle:'Shuffle',repeat:'Repeat',seek:'Seek',volume:'Volume'};
 function setToken(value) {
@@ -19,6 +20,8 @@ function showPair(error='') {
   ++generation;
   setToken('');
   state = null;
+  powerOperation=''; showPowerError('');
+  $('appPower').disabled=true; $('openLibrary').disabled=true;
   clearTimeout(pollTimer);
   $('pairing').hidden = false; $('player').hidden = true; $('disconnect').hidden = true;
   $('pairError').textContent = error;
@@ -30,6 +33,7 @@ function showPair(error='') {
 }
 function showPlayer() {
   $('player').hidden = false; $('pairing').hidden = true; $('disconnect').hidden = false;
+  $('appPower').disabled=true; $('openLibrary').disabled=true;
   status('Connecting…');
 }
 function toast(text, persistent=false) {
@@ -49,7 +53,7 @@ function formatTime(seconds) {
 }
 async function request(path, data) {
   const controller = new AbortController();
-  const timer = setTimeout(()=>controller.abort(), ['/api/playlist','/api/playtrack','/api/library','/api/art-info'].includes(path)?35000:9000);
+  const timer = setTimeout(()=>controller.abort(), (['app-open','app-close'].includes(data?.action)||['/api/playlist','/api/playtrack','/api/library','/api/art-info'].includes(path))?35000:9000);
   try {
     const headers = {'X-Relay':'1'};
     if (token) headers.Authorization = 'Bearer ' + token;
@@ -124,12 +128,26 @@ function syncPlaybackIcon(playing) {
   button.setAttribute('data-playing', playing ? 'true' : 'false');
   button.setAttribute('aria-label', playing ? 'Pause' : 'Play');
 }
+function showPowerError(message) {
+  clearTimeout(powerErrorTimer);
+  $('appPowerError').textContent=message;
+  $('appPowerError').hidden=!message;
+  if(message) powerErrorTimer=setTimeout(()=>showPowerError(''),9000);
+}
+function renderPower(s) {
+  const available=s?.appControl===true && typeof s.appRunning==='boolean';
+  const running=available&&s.appRunning;
+  $('appPower').disabled=!available||operating||libraryBusy;
+  $('appPower').setAttribute('data-running',String(running));
+  $('appPowerLabel').textContent=powerOperation==='app-open'?'Opening Apple Music…':powerOperation==='app-close'?'Closing Apple Music…':!available?'Apple Music control unavailable':running?'Close Apple Music':'Open Apple Music';
+  $('openLibrary').disabled=(available&&!running)||operating||libraryBusy;
+}
 function render(s) {
   const wasConnected = state?.connected;
   state=s; syncedAt=performance.now();
   const c=s.capabilities||{};
-  $('trackTitle').textContent=s.connected ? (s.title || 'Unknown title') : 'Waiting for music';
-  $('trackArtist').textContent=s.connected ? (s.artist || 'Apple Music') : 'Play a track on your PC';
+  $('trackTitle').textContent=s.connected ? (s.title || 'Unknown title') : (s.appControl&&s.appRunning===false?'Apple Music is closed':'Waiting for music');
+  $('trackArtist').textContent=s.connected ? (s.artist || 'Apple Music') : (s.appControl&&s.appRunning===false?'Open it on your PC or listen on your phone.':'Play a track on your PC');
   $('trackAlbum').textContent=s.connected ? (s.album || '') : '';
   $('settingsComputer').textContent=s.computer || 'Windows PC';
   $('pairMode').textContent=s.multipleConnections?'Connection mode: multiple devices.':'Connection mode: one device.';
@@ -137,6 +155,7 @@ function render(s) {
   status(s.connected ? 'Connected' : 'Ready','online');
   $('source').textContent=s.connected ? (s.playing ? 'PLAYING' : 'PAUSED') : 'WINDOWS';
   syncPlaybackIcon(!!s.playing);
+  renderPower(s);
   $('toggle').disabled=!s.connected||!c.play||operating;
   for (const id of ['previous','next','shuffle','repeat']) $(id).disabled=!s.connected||!c[id]||operating;
   $('shuffle').classList.toggle('active',!!s.shuffle);
@@ -167,7 +186,7 @@ function render(s) {
 function offline() {
   status('Offline','offline');
   for (const id of controls) $(id).disabled=true;
-  $('seek').disabled=true; $('volume').disabled=true;
+  $('seek').disabled=true; $('volume').disabled=true; $('appPower').disabled=true; $('openLibrary').disabled=true;
   if (state) state.playing=false;
   syncPlaybackIcon(false);
   toast('Cannot reach your PC. Check Tailscale or Wi-Fi and make sure Relay is running.',true);
@@ -193,14 +212,25 @@ async function refresh() {
   }
 }
 async function command(action,value) {
-  if (!token||operating) return;
+  if (!token||operating||libraryBusy) return;
+  const powerAction=action==='app-open'||action==='app-close';
+  if(powerAction&&(!state?.appControl||typeof state.appRunning!=='boolean'||$('appPower').disabled))return;
   operating=true;
   clearTimeout(pollTimer);
   const g=generation;
   for (const id of controls) $(id).disabled=true;
+  $('appPower').disabled=true; $('openLibrary').disabled=true;
+  if(powerAction){powerOperation=action;showPowerError('');renderPower(state);}
   try {
-    await json('/api/control', {action,value});
+    const result=await json('/api/control', {action,value});
     if (g!==generation) return;
+    if(powerAction&&state&&typeof result.appRunning==='boolean'){
+      state.appRunning=result.appRunning;
+      if(!result.appRunning){
+        state.connected=false;state.playing=false;state.artKey='';
+        resetArt();syncPlaybackIcon(false);
+      }
+    }
     if (action==='seek'&&state) {state.position=Number(value);syncedAt=performance.now();}
     if (action==='toggle'&&state) {
       state.position=currentPosition();syncedAt=performance.now();state.playing=!state.playing;
@@ -209,9 +239,11 @@ async function command(action,value) {
   } catch (e) {
     if (g!==generation) return;
     if (e.status===401) showPair('Your pairing has expired or been replaced. Pair again.');
+    else if(powerAction) showPowerError(e.status?e.message:'Connection lost. Check the PC and try again.');
     else toast(e.status ? e.message : labels[action]+': connection lost.');
   } finally {
-    operating=false;seeking=false;adjustingVolume=false;
+    operating=false;seeking=false;adjustingVolume=false;powerOperation='';
+    if(g===generation&&state)renderPower(state);
     if (token) { clearTimeout(pollTimer); pollTimer=setTimeout(refresh,200); }
   }
 }
@@ -230,6 +262,7 @@ $('pairForm').addEventListener('submit',async e=>{
 });
 $('pin').addEventListener('input',()=>{ $('pin').value=$('pin').value.replace(/\D/g,'').slice(0,8); });
 for (const id of controls) $(id).addEventListener('click',()=>command(id));
+$('appPower').addEventListener('click',()=>command(state?.appRunning?'app-close':'app-open'));
 $('seek').addEventListener('input',()=>{ seeking=true;rangeProgress($('seek'));$('elapsed').textContent=formatTime($('seek').value); });
 $('seek').addEventListener('change',()=>command('seek', Number($('seek').value)));
 $('seek').addEventListener('pointercancel',()=>{seeking=false;updateTime();});
@@ -310,6 +343,7 @@ async function playLibraryTrack(item) {
   finally {libraryBusy=false;if(token)pollTimer=setTimeout(refresh,300);}
 }
 $('openLibrary').addEventListener('click',()=>{
+  if($('openLibrary').disabled||operating)return;
   if (typeof $('library').showModal==='function') $('library').showModal(); else $('library').setAttribute('open','');
   void loadLibrary();
 });

@@ -38,6 +38,12 @@
       <div class="player-heading">
         <span class="eyebrow">Teraz odtwarzane</span><span class="source" id="source">WINDOWS</span>
       </div>
+      <button id="appPower" class="app-power" type="button" disabled>
+        <span class="power-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v9M6.6 6.6a8 8 0 1 0 10.8 0"/></svg></span>
+        <span class="power-copy"><strong id="appPowerLabel">Uruchom Apple Music</strong><small>Na komputerze</small></span>
+        <span id="appPowerIndicator" class="power-indicator" aria-hidden="true"></span>
+      </button>
+      <p id="appPowerError" class="power-error" role="status" hidden></p>
       <div class="cover" id="cover">
         <div class="art-placeholder" aria-hidden="true"><span class="disc"><i></i></span><span class="disc-caption">RELAY</span></div>
         <img id="art" alt="" hidden>

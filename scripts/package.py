@@ -12,7 +12,7 @@ VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 REPO_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
 VERSION_RE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 # Only known runtime files are distributed, never local logs, development tests or credentials.
-COMMON = ("Updater.ps1", "Update-Tray.ps1", "Background.ps1")
+COMMON = ("Updater.ps1", "Update-Tray.ps1", "Background.ps1", "Music-App.ps1")
 CORE = ("Relay.ps1", "Relay-Tray.ps1", "Pairing.ps1", "Apple-UI.ps1", "Art-Bridge.ps1",
         "Window-Bridge.ps1", "Firewall.ps1", "Relay.ico")
 WEB = ("app.css", "app.js", "index.html", "icon.png", "manifest.webmanifest")

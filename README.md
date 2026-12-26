@@ -46,6 +46,7 @@ That's it. Pairing is remembered for the same browser and address. The Windows t
 - Experimental playlist browsing and track selection; Relay prepares the regular Apple Music window in the background when needed.
 - Private pairing. A new pairing replaces the previous one by default. Enable **Allow multiple connections** for more devices.
 - Optional album artwork fallback: AMWin-RP logs or Apple's public catalog. Both are off until enabled.
+- Open or close the official Apple Music app on your PC from the phone; Relay stays connected.
 - Tray app with optional automatic Windows startup and a graphical, console-free launcher.
 - Automatic update checks; choose whether to install, or enable automatic installation in Settings.
 
@@ -70,6 +71,8 @@ Remote communication is encrypted by Tailscale when you use its private network.
 1. Pobierz plik `-PL.zip` z [najnowszego wydania](../../releases/latest), rozpakuj, wejdź do folderu **app** i uruchom **Relay Music.exe**. Przy kolejnych uruchomieniach możesz używać skrótu Relay Music w głównym folderze.
 2. Na komputerze uruchom Apple Music. W ustawieniach Relay skopiuj adres lokalny (ta sama sieć) lub adres Tailscale. Jeśli telefon jest na 5G, zainstaluj Tailscale na obu urządzeniach i zaloguj oba do własnej sieci Tailscale.
 3. Otwórz adres w Safari lub Chrome, wpisz kod parowania. Safari → Udostępnij → Dodaj do ekranu początkowego. Opcjonalnie włącz autostart i okładki z katalogu Apple w ustawieniach.
+
+Na panelu telefonu użyj **Uruchom/Zamknij Apple Music**, aby włączyć lub zamknąć odtwarzacz na PC. Relay nadal działa w tle.
 
 Aktualizacje: kliknij prawym przyciskiem ikonę Relay przy zegarze. Sprawdzanie odbywa się przy starcie i co 4 godziny. Jeśli chcesz automatycznie instalować nowe wersje, zaznacz opcję **Instaluj aktualizacje automatycznie** w ustawieniach. Nie musisz ponownie parować po zwykłej aktualizacji.
 

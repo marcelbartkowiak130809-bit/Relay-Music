@@ -36,6 +36,7 @@ jobs:
           & scripts/build-launcher.ps1
           & scripts/test-launcher.ps1
           & scripts/test-updates.ps1
+          & scripts/test-music-app.ps1
       - name: Build both versions
         shell: powershell
         run: |
