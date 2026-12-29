@@ -1,0 +1,38 @@
+name: iOS Live • Intel fallback
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ios/**']
+    paths: ['.github/workflows/ios-intel.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate --spec portable.yml
+      - run: |
+          set -eo pipefail
+          xcodebuild -project Relay.xcodeproj -scheme Relay -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee build.log
+          app=build/Build/Products/Release-iphoneos/Relay.app
+          test -f "$app/Relay"
+          test -d "$app/PlugIns/RelayActivity.appex"
+          mkdir Payload
+          ditto "$app" Payload/Relay.app
+          zip -qry Relay-Live.ipa Payload
+          unzip -tq Relay-Live.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Relay-Live
+          path: ios/Relay-Live.ipa
+          if-no-files-found: error
