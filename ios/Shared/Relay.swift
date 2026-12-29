@@ -7,8 +7,12 @@ import NowPlaying
 struct Playback: Codable, Sendable {
     struct Capabilities: Codable, Sendable {
         let play, previous, next, seek: Bool
+        let shuffle, `repeat`: Bool?
     }
     let connected, playing: Bool
+    let shuffle: Bool?
+    let `repeat`: String?
+    let volume: Double?
     let computer, title, artist, album, artKey: String
     let position, duration: Double
     let capabilities: Capabilities
@@ -68,7 +72,7 @@ struct Relay: Codable, Sendable {
     private static let network = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
     private func request(_ path: String, _ body: [String: Any]? = nil) async throws -> Data {
         var r = URLRequest(url: base.appendingPathComponent("api/" + path),
-                           cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+                           cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: ["library","playlist","playtrack","art","control"].contains(path) ? 35 : 12)
         r.setValue("1", forHTTPHeaderField: "X-Relay")
         if !token.isEmpty { r.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
         if let body {
@@ -138,5 +142,29 @@ struct Relay: Codable, Sendable {
     static func forget() throws {
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw RelayError.storage }
+    }
+}
+
+struct LibraryEntry: Decodable, Identifiable {
+    let id: String
+    let name, title, artist, duration: String?
+}
+struct LibraryPage: Decodable {
+    let ok: Bool
+    let items: [LibraryEntry]?
+    let message, error: String?
+    let complete: Bool?
+}
+extension Relay {
+    func browse(_ id: String?) async throws -> LibraryPage {
+        let bytes: Data
+        if let id { bytes = try await request("playlist", ["id": id]) }
+        else { bytes = try await request("library") }
+        let page = try JSONDecoder().decode(LibraryPage.self, from: bytes)
+        guard page.ok else { throw RelayError.server(page.error ?? "Library unavailable") }
+        return page
+    }
+    func playTrack(_ id: String, in playlist: String) async throws {
+        _ = try await request("playtrack", ["playlist": playlist, "track": id])
     }
 }

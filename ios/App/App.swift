@@ -12,6 +12,8 @@ struct RelayApp: App {
 @MainActor @Observable
 final class Model {
     var relay = Relay.load()
+    var sampled = Date()
+    var browsing = false
     var state: Playback?
     var error = ""
     var busy = false
@@ -67,13 +69,14 @@ final class Model {
     }
 
     func refresh() async {
-        guard let relay, !reading, !busy else { return }
+        guard let relay, !reading, !busy, !browsing else { return }
         let version = revision
         reading = true
         defer { reading = false }
         do {
             let s = try await relay.state()
             guard version == revision, !Task.isCancelled else { return }
+            sampled = Date()
             state = s
             error = ""
             guard s.connected else { await stop(); return }
@@ -149,27 +152,59 @@ struct Player: View {
     @State private var pin = ""
     @State private var art: UIImage?
     @State private var seek: Double?
+    @State private var volume: Double?
     @State private var confirm = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
+        @Bindable var player = model
         NavigationStack {
             ScrollView {
-                VStack(spacing: 22) {
+                VStack(spacing: 16) {
                     if let relay = model.relay {
-                        Label(model.state?.computer ?? relay.base.host ?? "PC", systemImage: "desktopcomputer")
-                            .foregroundStyle(.secondary)
+                        HStack {
+                            Text("relay.").font(.largeTitle.bold()).foregroundStyle(Color.relayLilac)
+                            Spacer()
+                            Label(model.state?.computer ?? relay.base.host ?? "PC", systemImage: "desktopcomputer")
+                                .font(.subheadline).lineLimit(1)
+                            Menu {
+                                if let s = model.state, s.appControl == true {
+                                    Button(s.appRunning == true ? "Close Apple Music on PC" : "Open Apple Music on PC") {
+                                        Task { await model.command(s.appRunning == true ? "app-close" : "app-open") }
+                                    }
+                                }
+                                Button("Unpair", role: .destructive) { confirm = true }
+                            } label: { Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44,height: 44) }
+                            .accessibilityLabel("PC options")
+                        }
                         if let s = model.state {
                             if s.connected { controls(s) }
-                            else { Text("Start a track in Apple Music on Windows.") }
-                            if s.appControl == true {
-                                Button(s.appRunning == true ? "Close Apple Music on PC" : "Open Apple Music on PC") {
-                                    Task { await model.command(s.appRunning == true ? "app-close" : "app-open") }
-                                }.buttonStyle(.bordered)
+                            else if s.appRunning == false && s.appControl == true {
+                                Button("Open Apple Music on PC") { Task { await model.command("app-open") } }.buttonStyle(.borderedProminent)
+                            } else { Text("Start a track in Apple Music on Windows.") }
+                            if s.appRunning != false {
+                                HStack(spacing: 12) {
+                                    Button { model.browsing = true } label: {
+                                        Label("Playlists", systemImage: "music.note.list").frame(maxWidth: .infinity)
+                                    }
+                                    if s.connected {
+                                        Button { Task { await model.select(island: true) } } label: {
+                                            Label(model.live ? "End Live" : "Go Live", systemImage: model.live ? "stop.circle" : "waveform")
+                                                .frame(maxWidth: .infinity)
+                                        }
+                                    }
+                                }.buttonStyle(.bordered).controlSize(.large)
+#if !RELAY_PORTABLE
+                                if s.connected {
+                                    Button(model.remote == nil ? "System Now Playing" : "End Now Playing") {
+                                        Task { await model.select(island: false) }
+                                    }
+                                }
+#endif
                             }
                         } else if model.error.isEmpty { ProgressView() }
-                        Button("Unpair", role: .destructive) { confirm = true }
                     } else {
+                        Text("relay.").font(.largeTitle.bold())
                         Image("RelayMark").resizable().frame(width: 92, height: 92).clipShape(RoundedRectangle(cornerRadius: 21)).accessibilityHidden(true)
                         Text("Connect to your PC").font(.title2.bold())
                         TextField("PC address and port", text: $address).keyboardType(.URL)
@@ -185,12 +220,15 @@ struct Player: View {
                     if !model.error.isEmpty { Text(model.error).foregroundStyle(.orange).font(.callout) }
                 }.padding(24).textFieldStyle(.roundedBorder).disabled(model.busy || model.pairing)
             }
-            .navigationTitle("relay.")
+            .background(LinearGradient(colors: [.relayGlow, .relayBase, .relayBase], startPoint: .topTrailing, endPoint: .bottomLeading).ignoresSafeArea())
+            .sheet(isPresented: $player.browsing, onDismiss: { Task { await model.refresh() } }) {
+                if let relay = model.relay { LibraryBrowser(relay: relay) }
+            }
             .confirmationDialog("Disconnect this iPhone?", isPresented: $confirm) {
                 Button("Unpair", role: .destructive) { Task { await model.forget() } }
             }
         }
-        .tint(.pink)
+        .preferredColorScheme(.dark).tint(Color.relayLilac)
         .task(id: phase) {
             guard phase == .active else { return }
 #if !RELAY_PORTABLE
@@ -207,10 +245,10 @@ struct Player: View {
 
     @ViewBuilder func controls(_ s: Playback) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 22).fill(.pink.opacity(0.12))
+            RoundedRectangle(cornerRadius: 22).fill(Color.relayLilac.opacity(0.12))
             if let art { Image(uiImage: art).resizable().scaledToFit() }
-            else { Image(systemName: "music.note").font(.largeTitle).foregroundStyle(.pink) }
-        }.aspectRatio(1, contentMode: .fit).frame(maxWidth: 310)
+            else { Image(systemName: "music.note").font(.largeTitle).foregroundStyle(Color.relayLilac) }
+        }.aspectRatio(1, contentMode: .fit).frame(maxWidth: 300)
             .clipShape(RoundedRectangle(cornerRadius: 22))
             .task(id: s.artKey) {
                 art = nil
@@ -220,32 +258,64 @@ struct Player: View {
         VStack {
             Text(s.title).font(.title2.bold())
             Text(s.artist).foregroundStyle(.secondary)
+            if !s.album.isEmpty { Text(s.album).font(.caption).foregroundStyle(Color.relayLilac).lineLimit(1) }
         }.multilineTextAlignment(.center)
         if s.duration > 0 {
-            Slider(value: Binding(get: { min(s.duration, max(0, seek ?? s.position)) }, set: { seek = $0 }),
-                   in: 0...s.duration) { editing in
-                if !editing, let value = seek {
-                    Task { await model.command("seek", value: value); seek = nil }
+            TimelineView(.periodic(from: model.sampled, by: 1)) { tick in
+                let elapsed = s.playing ? max(0, tick.date.timeIntervalSince(model.sampled)) : 0
+                let current = min(s.duration, max(0, seek ?? (s.position + elapsed)))
+                VStack(spacing: 0) {
+                    Slider(value: Binding(get: { current }, set: { seek = $0 }), in: 0...s.duration) { editing in
+                        if !editing, let value = seek {
+                            Task { await model.command("seek", value: value); seek = nil }
+                        }
+                    }.disabled(!s.capabilities.seek).accessibilityLabel("Position")
+                    HStack { Text(clock(current)); Spacer(); Text(clock(s.duration)) }
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
-            }.disabled(!s.capabilities.seek).accessibilityLabel("Position")
+            }
         }
-        HStack(spacing: 36) {
+        HStack(spacing: 0) {
+            mode("shuffle", "shuffle", s.shuffle == true, s.capabilities.shuffle == true)
+            Spacer()
             key("previous","backward.fill",s.capabilities.previous)
-            key("toggle",s.playing ? "pause.fill" : "play.fill",s.capabilities.play)
+            Spacer()
+            Button { Task { await model.command("toggle") } } label: {
+                Image(systemName: s.playing ? "pause.fill" : "play.fill")
+                    .font(.title).foregroundStyle(Color.relayBase).frame(width: 64,height: 64)
+                    .background(Color.relayLilac, in: Circle())
+            }.disabled(!s.capabilities.play).accessibilityLabel(s.playing ? "Pause" : "Play")
+            Spacer()
             key("next","forward.fill",s.capabilities.next)
-        }.font(.largeTitle)
-        VStack {
-            Button(model.live ? "End Live Activity" : "Dynamic Island & Lock Screen") {
-                Task { await model.select(island: true) }
-            }
-#if !RELAY_PORTABLE
-            Button(model.remote == nil ? "System Now Playing" : "End Now Playing") {
-                Task { await model.select(island: false) }
-            }
-#endif
-            Text("Reopen Relay to refresh changes made on the PC.")
-                .font(.footnote).foregroundStyle(.secondary)
-        }.buttonStyle(.bordered)
+            Spacer()
+            mode("repeat", s.repeat == "Track" ? "repeat.1" : "repeat",
+                 s.repeat == "Track" || s.repeat == "List", s.capabilities.repeat == true)
+        }.font(.title2)
+        if let level = s.volume {
+            HStack(spacing: 10) {
+                Image(systemName: (volume ?? level) == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                Slider(value: Binding(get: { volume ?? level }, set: { volume = $0 }), in: 0...100, step: 1) { editing in
+                    if !editing, let value = volume {
+                        Task { await model.command("volume", value: value); volume = nil }
+                    }
+                }.accessibilityLabel("Windows volume")
+                Text("\(Int(volume ?? level))%").font(.footnote.monospacedDigit()).frame(width: 44)
+            }.foregroundStyle(Color.relayLilac).padding(.horizontal,12).padding(.vertical,6)
+                .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    private func clock(_ seconds: Double) -> String {
+        let n = Int(max(0, seconds))
+        return String(format: "%d:%02d", n / 60, n % 60)
+    }
+
+    func mode(_ action: String, _ symbol: String, _ active: Bool, _ enabled: Bool) -> some View {
+        Button { Task { await model.command(action) } } label: {
+            Image(systemName: symbol).font(.body.bold()).frame(width: 44, height: 44)
+                .foregroundStyle(active ? Color.relayLilac : Color.secondary)
+                .background(Color.relayLilac.opacity(active ? 0.16 : 0), in: Circle())
+        }.disabled(!enabled).accessibilityLabel(Text(action)).accessibilityValue(active ? "On" : "Off")
     }
 
     func key(_ action: String, _ icon: String, _ enabled: Bool) -> some View {

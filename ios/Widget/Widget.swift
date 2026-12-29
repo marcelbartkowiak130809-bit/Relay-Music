@@ -8,7 +8,7 @@ private struct Panel: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack {
-                Image(systemName: "desktopcomputer").foregroundStyle(.pink)
+                Image(systemName: "desktopcomputer").foregroundStyle(Color.relayLilac)
                 VStack(alignment: .leading) {
                     Text(context.state.title).font(.headline)
                     Text(context.state.artist).font(.subheadline).foregroundStyle(.secondary)
@@ -20,7 +20,7 @@ private struct Panel: View {
                 key("previous", "backward.fill", "Previous")
                 key("toggle", context.isStale ? "playpause.fill" : (context.state.playing ? "pause.fill" : "play.fill"), "Play or pause")
                 key("next", "forward.fill", "Next")
-            }.buttonStyle(.plain)
+            }.buttonStyle(.plain).foregroundStyle(Color.relayLilac)
         }
     }
     func key(_ action: String, _ icon: String, _ label: String) -> some View {
@@ -34,17 +34,17 @@ private struct Panel: View {
 struct RelayWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: Listening.self) { context in
-            Panel(context: context).padding()
+            Panel(context: context).padding().foregroundStyle(.white).activityBackgroundTint(Color.relayBase)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) { Panel(context: context) }
             } compactLeading: {
-                Image(systemName: "waveform").foregroundStyle(.pink)
+                Image(systemName: "waveform").foregroundStyle(Color.relayLilac)
             } compactTrailing: {
                 Image(systemName: context.isStale ? "clock" : (context.state.playing ? "play.fill" : "pause.fill"))
             } minimal: {
-                Image(systemName: "music.note").foregroundStyle(.pink)
-            }
+                Image(systemName: "music.note").foregroundStyle(Color.relayLilac)
+            }.keylineTint(Color.relayLilac)
         }
     }
 }
