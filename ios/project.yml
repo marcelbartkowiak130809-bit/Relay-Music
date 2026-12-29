@@ -1,0 +1,86 @@
+name: Relay
+options:
+  deploymentTarget:
+    iOS: "27.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_ENTITLEMENTS: Relay.entitlements
+    RELAY_ID: com.relaymusic.windowsremote
+    SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+targets:
+  Relay:
+    platform: iOS
+    type: application
+    sources: [App, Shared, Live]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(RELAY_ID)"
+
+    info:
+      path: Generated/Relay.plist
+      properties:
+        CFBundleDisplayName: relay.
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        RelayGroup: "$(AppIdentifierPrefix)$(RELAY_ID).shared"
+        NSLocalNetworkUsageDescription: Connect to your paired Windows PC to control Apple Music.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UILaunchScreen: {}
+        NSSupportsLiveActivities: true
+    dependencies:
+      - target: RelayActivity
+        embed: true
+      - target: RelayRemote
+        embed: true
+  RelayActivity:
+    platform: iOS
+    type: app-extension
+    sources: [Widget, Shared, Live]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(RELAY_ID).activity"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Generated/RelayActivity.plist
+      properties:
+        CFBundleDisplayName: RelayActivity
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        RelayGroup: "$(AppIdentifierPrefix)$(RELAY_ID).shared"
+        NSLocalNetworkUsageDescription: Connect to your paired Windows PC to control Apple Music.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  RelayRemote:
+    platform: iOS
+    type: extensionkit-extension
+    sources: [Remote, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(RELAY_ID).remote"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Generated/RelayRemote.plist
+      properties:
+        CFBundleDisplayName: RelayRemote
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        RelayGroup: "$(AppIdentifierPrefix)$(RELAY_ID).shared"
+        NSLocalNetworkUsageDescription: Connect to your paired Windows PC to control Apple Music.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        EXAppExtensionAttributes:
+          EXExtensionPointIdentifier: com.apple.nowplaying.remote-media
+schemes:
+  Relay:
+    build:
+      targets:
+        Relay: all
