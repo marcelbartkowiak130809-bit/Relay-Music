@@ -1,0 +1,5 @@
+Generated/
+Relay.xcodeproj/
+build/
+*.zip
+*.log
