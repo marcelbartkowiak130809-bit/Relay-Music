@@ -1,0 +1,24 @@
+name: Build Relay Nearby
+on:
+  push:
+    branches: [ios/native-relay]
+    paths: ['nearby/**', '.github/workflows/nearby.yml']
+permissions:
+  contents: read
+jobs:
+  nearby:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet publish nearby/RelayNearby.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Relay-Nearby
+          path: out/RelayNearby.exe
+          if-no-files-found: error
