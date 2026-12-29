@@ -9,7 +9,9 @@ permissions:
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 18
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    timeout-minutes: 12
     defaults:
       run:
         working-directory: ios
@@ -19,9 +21,14 @@ jobs:
           persist-credentials: false
       - run: |
           xcodebuild -version
-          command -v xcodegen || brew install xcodegen
+          curl --retry 2 -fsSL https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/generator.zip"
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/generator.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/generator.zip" -d "$RUNNER_TEMP/tool"
+          generator=$(find "$RUNNER_TEMP/tool" -type f -name xcodegen | head -1)
+          test -x "$generator"
+          "$generator" version
           bash prepare-assets.sh
-          xcodegen generate --spec portable.yml
+          "$generator" generate --spec portable.yml
       - run: |
           set -eo pipefail
           xcodebuild -project Relay.xcodeproj -scheme Relay -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee build.log
