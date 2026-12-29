@@ -6,7 +6,7 @@ import WidgetKit
 private struct Panel: View {
     let context: ActivityViewContext<Listening>
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 6) {
             HStack {
                 Image(systemName: "desktopcomputer").foregroundStyle(Color.relayLilac)
                 VStack(alignment: .leading) {
@@ -22,6 +22,10 @@ private struct Panel: View {
                         .foregroundStyle(Color.relayLilac)
                         .background(Color.relayLilac.opacity(0.13), in: Capsule())
                 }.buttonStyle(.plain).accessibilityLabel("Refresh from PC")
+            }
+            if let start = context.state.start, let end = context.state.end, end > start, !context.isStale {
+                ProgressView(timerInterval: start...end, countsDown: false)
+                    .labelsHidden().tint(Color.relayLilac).frame(height: 4)
             }
             HStack(spacing: 26) {
                 key("previous", "backward.fill", "Previous")
@@ -41,7 +45,7 @@ private struct Panel: View {
 struct RelayWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: Listening.self) { context in
-            Panel(context: context).padding().foregroundStyle(.white).activityBackgroundTint(Color.relayBase)
+            Panel(context: context).padding(.horizontal,16).padding(.vertical,10).foregroundStyle(.white).activityBackgroundTint(Color.relayBase)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) { Panel(context: context) }

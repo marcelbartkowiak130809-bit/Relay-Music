@@ -88,16 +88,16 @@ final class Model {
             if live {
                 let items = Activity<Listening>.activities.filter { $0.attributes.id == relay.id }
                 live = !items.isEmpty
-                for item in items where item.content.state != Listening.ContentState(s) ||
+                for item in items where !item.content.state.matches(s) ||
                     (item.content.staleDate?.timeIntervalSinceNow ?? 0) < 20 {
-                    await item.update(ActivityContent(state: .init(s), staleDate: Date().addingTimeInterval(45)))
+                    await item.update(Listening.content(s))
                 }
             }
         } catch {
             if version == revision && !Task.isCancelled {
                 self.error = error.localizedDescription
                 state = nil
-                await stop()
+                if case RelayError.pairing = error { await stop() }
             }
         }
     }
@@ -129,7 +129,7 @@ final class Model {
         do {
             if island {
                 _ = try Activity<Listening>.request(attributes: Listening(id: relay.id),
-                    content: ActivityContent(state: .init(state), staleDate: Date().addingTimeInterval(45)),
+                    content: Listening.content(state),
                     pushType: nil)
                 live = true
             } else {
@@ -148,6 +148,10 @@ final class Model {
 
 struct Player: View {
     @State private var model = Model()
+    @StateObject private var nearby = Nearby()
+    @AppStorage("nearbyCode") private var nearbyCode = ""
+    @State private var draftCode = ""
+    @State private var configuring = false
     @State private var address = ""
     @State private var pin = ""
     @State private var art: UIImage?
@@ -168,6 +172,7 @@ struct Player: View {
                             Label(model.state?.computer ?? relay.base.host ?? "PC", systemImage: "desktopcomputer")
                                 .font(.subheadline).lineLimit(1)
                             Menu {
+                                Button("Nearby") { draftCode = nearbyCode; configuring = true }
                                 if let s = model.state, s.appControl == true {
                                     Button(s.appRunning == true ? "Close Apple Music on PC" : "Open Apple Music on PC") {
                                         Task { await model.command(s.appRunning == true ? "app-close" : "app-open") }
@@ -176,6 +181,12 @@ struct Player: View {
                                 Button("Unpair", role: .destructive) { confirm = true }
                             } label: { Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44,height: 44) }
                             .accessibilityLabel("PC options")
+                        }
+                        if !nearbyCode.isEmpty {
+                            Button { draftCode = nearbyCode; configuring = true } label: {
+                                Label("Nearby · " + nearby.status, systemImage: "antenna.radiowaves.left.and.right")
+                                    .font(.footnote.weight(.medium))
+                            }
                         }
                         if let s = model.state {
                             if s.connected { controls(s) }
@@ -224,13 +235,27 @@ struct Player: View {
             .sheet(isPresented: $player.browsing, onDismiss: { Task { await model.refresh() } }) {
                 if let relay = model.relay { LibraryBrowser(relay: relay) }
             }
+            .alert("Relay Nearby", isPresented: $configuring) {
+                TextField("6-digit Nearby code", text: $draftCode).keyboardType(.numberPad)
+                Button("Connect") {
+                    nearbyCode = draftCode
+                    nearby.stop()
+                    startNearby()
+                }.disabled(draftCode.count != 6 || !draftCode.utf8.allSatisfy { (48...57).contains($0) })
+                Button("Turn off", role: .destructive) { nearbyCode = ""; nearby.stop() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Run RelayNearby.exe on your PC, enter its six digits and tap Go Live. Bluetooth signals changes. Keep your network connection on.")
+            }
+            .onChange(of: model.live) { _, _ in startNearby() }
             .confirmationDialog("Disconnect this iPhone?", isPresented: $confirm) {
-                Button("Unpair", role: .destructive) { Task { await model.forget() } }
+                Button("Unpair", role: .destructive) { Task { nearby.stop(); nearbyCode = ""; await model.forget() } }
             }
         }
         .preferredColorScheme(.dark).tint(Color.relayLilac)
         .task(id: phase) {
             guard phase == .active else { return }
+            startNearby()
 #if !RELAY_PORTABLE
             if model.remote == nil, let id = model.relay?.id {
                 model.remote = try? await RemoteMediaSession<SessionData>.sessions().first { $0.id == id }
@@ -241,6 +266,11 @@ struct Player: View {
                 try? await Task.sleep(for: .seconds(3))
             }
         }
+    }
+
+    private func startNearby() {
+        guard let id = model.relay?.id else { nearby.stop(); return }
+        nearby.configure(nearbyCode, id: id, live: model.live)
     }
 
     @ViewBuilder func controls(_ s: Playback) -> some View {

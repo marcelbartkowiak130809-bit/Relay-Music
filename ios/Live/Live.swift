@@ -4,13 +4,29 @@ import SwiftUI
 
 struct Listening: ActivityAttributes {
     let id: String
+    static func content(_ s: Playback) -> ActivityContent<ContentState> {
+        let snapshot = ContentState(s)
+        return ActivityContent(state: snapshot, staleDate: snapshot.end ?? Date().addingTimeInterval(60))
+    }
     struct ContentState: Codable, Hashable {
         let title, artist: String
         let playing: Bool
+        let start, end: Date?
+        func matches(_ s: Playback) -> Bool {
+            let other = ContentState(s)
+            guard title == other.title, artist == other.artist, playing == other.playing else { return false }
+            if let end, let date = other.end { return abs(date.timeIntervalSince(end)) < 3 }
+            return end == nil && other.end == nil
+        }
         init(_ s: Playback) {
             title = String(s.title.prefix(100))
             artist = String(s.artist.prefix(80))
             playing = s.playing
+            if s.playing && s.duration > 0 && s.position >= 0 && s.position < s.duration {
+                let origin = Date().addingTimeInterval(-s.position)
+                start = origin
+                end = origin.addingTimeInterval(s.duration)
+            } else { start = nil; end = nil }
         }
     }
 }
@@ -38,14 +54,14 @@ struct Transport: LiveActivityIntent {
         // Windows sometimes publishes new metadata after the transport command returns.
         if action != "refresh" {
             for delay in [500, 900] {
-                guard state.connected && Listening.ContentState(state) == before else { break }
+                guard state.connected && before.matches(state) else { break }
                 try await Task.sleep(for: .milliseconds(delay))
                 state = try await relay.state()
             }
         }
         for item in Activity<Listening>.activities where item.attributes.id == session {
             guard state.connected else { await item.end(nil, dismissalPolicy: .immediate); continue }
-            await item.update(ActivityContent(state: .init(state), staleDate: Date().addingTimeInterval(45)))
+            await item.update(Listening.content(state))
         }
         return .result()
     }

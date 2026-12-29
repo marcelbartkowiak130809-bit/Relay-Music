@@ -1,4 +1,4 @@
-name: iOS Live • Intel fallback (refresh)
+name: iOS Live • Intel fallback (Nearby)
 on:
   workflow_dispatch:
   push:
