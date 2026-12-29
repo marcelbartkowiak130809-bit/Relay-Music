@@ -6,8 +6,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.1.1"
+    CURRENT_PROJECT_VERSION: "2"
     SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) RELAY_PORTABLE"
     RELAY_ID: com.relaymusic.portable
     SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -15,10 +15,11 @@ targets:
   Relay:
     platform: iOS
     type: application
-    sources: [App, Shared, Live]
+    sources: [App, Shared, Live, Assets.xcassets]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "$(RELAY_ID)"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
     info:
       path: Generated/Relay.plist
@@ -29,7 +30,15 @@ targets:
 
         NSLocalNetworkUsageDescription: Connect to your paired Windows PC to control Apple Music.
         NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            "10.0.0.0/8":
+              NSExceptionAllowsInsecureHTTPLoads: true
+            "172.16.0.0/12":
+              NSExceptionAllowsInsecureHTTPLoads: true
+            "192.168.0.0/16":
+              NSExceptionAllowsInsecureHTTPLoads: true
+            "100.64.0.0/10":
+              NSExceptionAllowsInsecureHTTPLoads: true
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
     dependencies:
@@ -53,7 +62,15 @@ targets:
 
         NSLocalNetworkUsageDescription: Connect to your paired Windows PC to control Apple Music.
         NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            "10.0.0.0/8":
+              NSExceptionAllowsInsecureHTTPLoads: true
+            "172.16.0.0/12":
+              NSExceptionAllowsInsecureHTTPLoads: true
+            "192.168.0.0/16":
+              NSExceptionAllowsInsecureHTTPLoads: true
+            "100.64.0.0/10":
+              NSExceptionAllowsInsecureHTTPLoads: true
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 schemes:

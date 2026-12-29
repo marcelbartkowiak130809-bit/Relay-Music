@@ -170,7 +170,7 @@ struct Player: View {
                         } else if model.error.isEmpty { ProgressView() }
                         Button("Unpair", role: .destructive) { confirm = true }
                     } else {
-                        Image(systemName: "hifispeaker.2.fill").font(.system(size: 60)).foregroundStyle(.pink)
+                        Image("RelayMark").resizable().frame(width: 92, height: 92).clipShape(RoundedRectangle(cornerRadius: 21)).accessibilityHidden(true)
                         Text("Connect to your PC").font(.title2.bold())
                         TextField("PC address and port", text: $address).keyboardType(.URL)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()

@@ -30,6 +30,7 @@ jobs:
       - run: |
           xcodebuild -version
           command -v xcodegen || brew install xcodegen
+          bash prepare-assets.sh
           xcodegen generate --spec ${{ matrix.spec }}
       - run: |
           set -eo pipefail
@@ -44,6 +45,7 @@ jobs:
           ditto "$app" Payload/Relay.app
           zip -qry Relay-${{ matrix.flavor }}.ipa Payload
           unzip -tq Relay-${{ matrix.flavor }}.ipa
+          python3 verify-beta.py Relay-${{ matrix.flavor }}.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: Relay-${{ matrix.flavor }}

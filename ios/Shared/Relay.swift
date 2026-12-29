@@ -27,7 +27,7 @@ enum RelayError: LocalizedError {
     case address, pairing, storage, server(String)
     var errorDescription: String? {
         switch self {
-        case .address: "Use the private IPv4 address and port shown by Relay."
+        case .address: "Enter the PC address and port from Relay using http:// or just IP:port. HTTPS is unsupported."
         case .pairing: "Pair again with the current PIN."
         case .storage: "Check shared Keychain signing."
         case .server(let message): message
