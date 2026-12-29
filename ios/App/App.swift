@@ -1,6 +1,8 @@
 import SwiftUI
 import ActivityKit
+#if !RELAY_PORTABLE
 import NowPlaying
+#endif
 
 @main
 struct RelayApp: App {
@@ -15,7 +17,9 @@ final class Model {
     var busy = false
     var pairing = false
     var live = !Activity<Listening>.activities.isEmpty
+#if !RELAY_PORTABLE
     var remote: RemoteMediaSession<SessionData>?
+#endif
     private var reading = false
     private var revision = 0
 
@@ -73,9 +77,11 @@ final class Model {
             state = s
             error = ""
             guard s.connected else { await stop(); return }
+#if !RELAY_PORTABLE
             if let remote {
                 try await remote.update(SessionData(id: relay.id, state: s))
             }
+#endif
             if live {
                 let items = Activity<Listening>.activities.filter { $0.attributes.id == relay.id }
                 live = !items.isEmpty
@@ -98,9 +104,11 @@ final class Model {
         for item in Activity<Listening>.activities {
             await item.end(nil, dismissalPolicy: .immediate)
         }
+#if !RELAY_PORTABLE
         let previous = remote
         remote = nil
         try? await previous?.end()
+#endif
     }
 
     func select(island: Bool) async {
@@ -108,7 +116,11 @@ final class Model {
         busy = true
         revision += 1
         defer { busy = false }
+#if RELAY_PORTABLE
+        let disable = live
+#else
         let disable = island ? live : remote != nil
+#endif
         await stop()
         guard !disable else { return }
         do {
@@ -118,9 +130,11 @@ final class Model {
                     pushType: nil)
                 live = true
             } else {
+#if !RELAY_PORTABLE
                 let data = SessionData(id: relay.id, state: state)
                 remote = try await RemoteMediaSession<SessionData>.start(attributes: data)
                 try await remote?.requestToBecomeSystemPrimary()
+#endif
             }
         } catch {
             self.error = error.localizedDescription
@@ -179,9 +193,11 @@ struct Player: View {
         .tint(.pink)
         .task(id: phase) {
             guard phase == .active else { return }
+#if !RELAY_PORTABLE
             if model.remote == nil, let id = model.relay?.id {
                 model.remote = try? await RemoteMediaSession<SessionData>.sessions().first { $0.id == id }
             }
+#endif
             while !Task.isCancelled {
                 await model.refresh()
                 try? await Task.sleep(for: .seconds(3))
@@ -222,10 +238,12 @@ struct Player: View {
             Button(model.live ? "End Live Activity" : "Dynamic Island & Lock Screen") {
                 Task { await model.select(island: true) }
             }
+#if !RELAY_PORTABLE
             Button(model.remote == nil ? "System Now Playing" : "End Now Playing") {
                 Task { await model.select(island: false) }
             }
-            Text("Choose one display. Reopen Relay to refresh changes made on the PC.")
+#endif
+            Text("Reopen Relay to refresh changes made on the PC.")
                 .font(.footnote).foregroundStyle(.secondary)
         }.buttonStyle(.bordered)
     }

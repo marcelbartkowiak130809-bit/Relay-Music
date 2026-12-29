@@ -1,6 +1,8 @@
 import Foundation
 import Security
+#if !RELAY_PORTABLE
 import NowPlaying
+#endif
 
 struct Playback: Codable, Sendable {
     struct Capabilities: Codable, Sendable {
@@ -13,11 +15,13 @@ struct Playback: Codable, Sendable {
     let appControl, appRunning: Bool?
 }
 
+#if !RELAY_PORTABLE
 struct SessionData: RemoteMediaSessionAttributes, Sendable {
     let id: String
     let state: Playback
     var timestamp = Date()
 }
+#endif
 
 enum RelayError: LocalizedError {
     case address, pairing, storage, server(String)
@@ -109,10 +113,13 @@ struct Relay: Codable, Sendable {
     }
 
     private static var query: [String:Any] {
-        [kSecClass as String: kSecClassGenericPassword,
+        var result: [String:Any] = [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: "RelayMusic",
-         kSecAttrAccount as String: "Windows",
-         kSecAttrAccessGroup as String: Bundle.main.object(forInfoDictionaryKey: "RelayGroup") as? String ?? ""]
+         kSecAttrAccount as String: "Windows"]
+#if !RELAY_PORTABLE
+        result[kSecAttrAccessGroup as String] = Bundle.main.object(forInfoDictionaryKey: "RelayGroup") as? String ?? ""
+#endif
+        return result
     }
     static func load() -> Relay? {
         var q = query

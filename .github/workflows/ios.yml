@@ -8,7 +8,17 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            spec: portable.yml
+            flavor: Live
+          - runner: xcode-27
+            spec: project.yml
+            flavor: Full
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 18
     defaults:
       run:
@@ -20,17 +30,22 @@ jobs:
       - run: |
           xcodebuild -version
           command -v xcodegen || brew install xcodegen
-          xcodegen generate
+          xcodegen generate --spec ${{ matrix.spec }}
       - run: |
           set -eo pipefail
           xcodebuild -project Relay.xcodeproj -scheme Relay -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee build.log
           app=build/Build/Products/Release-iphoneos/Relay.app
           test -f "$app/Relay"
           test -d "$app/PlugIns/RelayActivity.appex"
-          test -d "$app/Extensions/RelayRemote.appex"
-          ditto -c -k --keepParent "$app" Relay-unsigned.zip
+          if [[ "${{ matrix.flavor }}" == Full ]]; then
+            test -d "$app/Extensions/RelayRemote.appex"
+          fi
+          mkdir Payload
+          ditto "$app" Payload/Relay.app
+          zip -qry Relay-${{ matrix.flavor }}.ipa Payload
+          unzip -tq Relay-${{ matrix.flavor }}.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: Relay-unsigned
-          path: ios/Relay-unsigned.zip
+          name: Relay-${{ matrix.flavor }}
+          path: ios/Relay-${{ matrix.flavor }}.ipa
           if-no-files-found: error
