@@ -26,12 +26,25 @@ struct Transport: LiveActivityIntent {
         self.session = id
     }
     func perform() async throws -> some IntentResult {
-        guard ["previous","toggle","next"].contains(action),
+        guard ["previous","toggle","next","refresh"].contains(action),
               let relay = Relay.load(), relay.id == session else { throw RelayError.pairing }
-        try await relay.control(action)
-        try await Task.sleep(for: .milliseconds(400))
-        let state = try await relay.state()
+        let items = Activity<Listening>.activities.filter { $0.attributes.id == session }
+        guard let before = items.first?.content.state else { return .result() }
+        if action != "refresh" {
+            try await relay.control(action)
+            try await Task.sleep(for: .milliseconds(400))
+        }
+        var state = try await relay.state()
+        // Windows sometimes publishes new metadata after the transport command returns.
+        if action != "refresh" {
+            for delay in [500, 900] {
+                guard state.connected && Listening.ContentState(state) == before else { break }
+                try await Task.sleep(for: .milliseconds(delay))
+                state = try await relay.state()
+            }
+        }
         for item in Activity<Listening>.activities where item.attributes.id == session {
+            guard state.connected else { await item.end(nil, dismissalPolicy: .immediate); continue }
             await item.update(ActivityContent(state: .init(state), staleDate: Date().addingTimeInterval(45)))
         }
         return .result()

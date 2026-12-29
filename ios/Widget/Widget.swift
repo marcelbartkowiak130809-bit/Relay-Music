@@ -14,7 +14,14 @@ private struct Panel: View {
                     Text(context.state.artist).font(.subheadline).foregroundStyle(.secondary)
                 }.lineLimit(1)
                 Spacer()
-                Text(context.isStale ? "Last known" : "relay.").font(.caption.bold())
+                Button(intent: Transport("refresh", context.attributes.id)) {
+                    HStack(spacing: 5) {
+                        if context.isStale { Text("Refresh").font(.caption.bold()) }
+                        Image(systemName: "arrow.clockwise").font(.body.bold())
+                    }.padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
+                        .foregroundStyle(Color.relayLilac)
+                        .background(Color.relayLilac.opacity(0.13), in: Capsule())
+                }.buttonStyle(.plain).accessibilityLabel("Refresh from PC")
             }
             HStack(spacing: 26) {
                 key("previous", "backward.fill", "Previous")

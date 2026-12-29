@@ -7,7 +7,7 @@ settings:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
     MARKETING_VERSION: "0.2.0"
-    CURRENT_PROJECT_VERSION: "3"
+    CURRENT_PROJECT_VERSION: "4"
     CODE_SIGN_ENTITLEMENTS: Relay.entitlements
     RELAY_ID: com.relaymusic.windowsremote
     SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
