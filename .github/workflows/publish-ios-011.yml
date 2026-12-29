@@ -1,0 +1,30 @@
+name: Publish Relay Live beta 0.1.1
+on:
+  push:
+    branches: [ios/native-relay]
+    paths: ['.github/workflows/publish-ios-011.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch verified Live build
+        uses: actions/download-artifact@v5
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52580590784
+          name: Relay-Live
+      - name: Publish iOS prerelease separately from Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          unzip -tq Relay-Live.ipa
+          sha256sum Relay-Live.ipa > Relay-Live.ipa.sha256
+          gh release create ios-0.1.1-beta Relay-Live.ipa Relay-Live.ipa.sha256 --target 7a9d78b3019017bf154a0fa96a18716dc273e35f --prerelease --latest=false --title 'relay. for iPhone 0.1.1 beta • Live' --notes 'Unsigned IPA for iOS 17+. Sign before installing and retain the widget extension. Adds the Relay icon and HTTP exceptions for private LAN and Tailscale IP ranges. Use a trusted network. Live Activity only, no system Now Playing. Background updates may go stale. Device testing pending.
+
+          PL — Pobierz Relay-Live.ipa na PC. Podpisz i zainstaluj z zachowaniem rozszerzenia widżetu. Użyj tego samego konta i identyfikatora co wcześniej. Aplikacja Windows 0.2.7 wystarczy. Połączenie HTTP tylko przez Tailscale lub zaufaną sieć. Beta do testów na telefonie.'
