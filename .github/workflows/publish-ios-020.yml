@@ -28,7 +28,7 @@ jobs:
           fetch_asset 18171473719 25ac5393f5f1a8c050ff97e733ffde96a9be765a667a52d01fb6aae9f55d2e1d RelayNearby.exe
           for ipa in *.ipa; do
             unzip -tq "$ipa"
-            unzip -p "$ipa" Payload/Relay.app/Info.plist | python3 -c 'import sys,plistlib; p=plistlib.load(sys.stdin.buffer); assert p["CFBundleShortVersionString"]=="0.2.0" and "bluetooth-central" in p["UIBackgroundModes"] and p["NSSupportsLiveActivities"] and p["CFBundleIcons"]'
+            unzip -p "$ipa" Payload/Relay.app/Info.plist | python3 -c 'import sys,plistlib; p=plistlib.loads(sys.stdin.buffer.read()); assert p["CFBundleShortVersionString"]=="0.2.0" and "bluetooth-central" in p["UIBackgroundModes"] and p["NSSupportsLiveActivities"] and p["CFBundleIcons"]'
           done
           test "$(head -c 2 RelayNearby.exe)" = MZ
           sha256sum Relay-Live.ipa Relay-Full.ipa RelayNearby.exe > SHA256SUMS.txt
